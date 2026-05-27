@@ -7,17 +7,17 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Hall Pass Scanner</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/quagga/0.12.1/quagga.min.js"></script>
 <style>
 :root {
-  --bg:       #0c0e14;
-  --surface:  #161922;
-  --border:   #252836;
-  --text:     #dde1ed;
-  --muted:    #5a6278;
-  --accent:   #3d8bff;
-  --green:    #1fd97c;
-  --red:      #f04a5a;
-  --yellow:   #f5a623;
+  --bg:      #0c0e14;
+  --surface: #161922;
+  --border:  #252836;
+  --text:    #dde1ed;
+  --muted:   #5a6278;
+  --accent:  #3d8bff;
+  --green:   #1fd97c;
+  --red:     #f04a5a;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -32,57 +32,66 @@ body {
   flex-direction: column;
 }
 
-/* ── SCREENS ── */
 .screen { display: none; flex-direction: column; height: 100dvh; }
 .screen.active { display: flex; }
 
 /* ── HEADER ── */
 .hdr {
   padding: 14px 18px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  display: flex; align-items: center; justify-content: space-between;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
-.hdr-title {
-  font-size: 13px;
-  letter-spacing: 4px;
-  text-transform: uppercase;
-  color: var(--accent);
-}
-.icon-btn {
-  background: none;
-  border: none;
-  color: var(--muted);
-  font-size: 22px;
-  cursor: pointer;
-  padding: 2px 6px;
-  line-height: 1;
-}
+.hdr-title { font-size: 13px; letter-spacing: 4px; text-transform: uppercase; color: var(--accent); }
+.icon-btn { background: none; border: none; color: var(--muted); font-size: 22px; cursor: pointer; padding: 2px 6px; }
 
-/* ── SCANNER SCREEN ── */
+/* ── CAMERA AREA ── */
 .cam-wrap {
   flex: 1;
   position: relative;
   background: #000;
   overflow: hidden;
 }
-#vid {
-  width: 100%; height: 100%;
+
+/* Quagga injects <video> and <canvas> — style them to fill */
+.cam-wrap video,
+.cam-wrap canvas {
+  position: absolute !important;
+  top: 0; left: 0;
+  width: 100% !important;
+  height: 100% !important;
   object-fit: cover;
-  display: block;
+}
+/* Hide Quagga's debug canvas overlay */
+.cam-wrap canvas { display: none; }
+
+.cam-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
 }
 
-/* Corner frame brackets */
-.frame {
+/* Corner brackets drawn on top */
+.frame-overlay {
   position: absolute;
-  top: 50%; left: 50%;
-  transform: translate(-50%, -50%);
-  width: 230px; height: 145px;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
-.frame-corner {
+.frame {
+  width: 240px; height: 150px;
+  position: relative;
+}
+.fc {
   position: absolute;
   width: 28px; height: 28px;
   border-color: var(--accent);
@@ -93,49 +102,41 @@ body {
 .tr { top:0; right:0; border-top-width:3px; border-right-width:3px; }
 .bl { bottom:0; left:0;  border-bottom-width:3px; border-left-width:3px; }
 .br { bottom:0; right:0; border-bottom-width:3px; border-right-width:3px; }
-
 .scan-line {
   position: absolute;
-  left: 0; right: 0;
-  height: 2px;
+  left: 0; right: 0; height: 2px;
   background: linear-gradient(90deg, transparent, var(--accent) 40%, #7ab8ff, var(--accent) 60%, transparent);
   animation: sweep 1.8s ease-in-out infinite;
-  top: 0;
 }
 @keyframes sweep {
-  0%   { top: 4px;  opacity: 1; }
+  0%   { top: 4px; opacity: 1; }
   85%  { opacity: 1; }
   100% { top: calc(100% - 4px); opacity: 0; }
 }
 
 .hint-overlay {
   position: absolute;
-  bottom: 28px; left: 0; right: 0;
+  bottom: 24px; left: 0; right: 0;
   text-align: center;
-  font-size: 11px;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  color: rgba(255,255,255,.55);
+  font-size: 11px; letter-spacing: 2px; text-transform: uppercase;
+  color: rgba(255,255,255,.5);
   pointer-events: none;
 }
-
 .scan-badge {
   position: absolute;
   top: 18px; right: 18px;
-  background: rgba(12,14,20,.75);
+  background: rgba(12,14,20,.8);
   border: 1px solid var(--accent);
   border-radius: 20px;
   padding: 5px 12px;
-  font-size: 10px;
-  letter-spacing: 2.5px;
-  color: var(--accent);
-  text-transform: uppercase;
+  font-size: 10px; letter-spacing: 2.5px;
+  color: var(--accent); text-transform: uppercase;
   display: none;
   animation: blink 1.4s ease-in-out infinite;
 }
 @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.35} }
 
-/* ── MANUAL INPUT ── */
+/* ── MANUAL ── */
 .manual-wrap { padding: 18px 16px; display: none; }
 .field {
   width: 100%;
@@ -152,215 +153,117 @@ body {
 }
 .field:focus { outline: none; border-color: var(--accent); }
 
-/* ── CONTROLS BAR ── */
+/* ── CONTROLS ── */
 .ctrl-bar {
-  display: flex;
-  gap: 10px;
+  display: flex; gap: 10px;
   padding: 14px 16px;
   background: var(--surface);
   border-top: 1px solid var(--border);
   flex-shrink: 0;
 }
 .btn {
-  flex: 1;
-  padding: 15px 10px;
-  border: none;
-  border-radius: 8px;
-  font-family: inherit;
-  font-size: 12px;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  font-weight: 700;
+  flex: 1; padding: 15px 10px;
+  border: none; border-radius: 8px;
+  font-family: inherit; font-size: 12px;
+  letter-spacing: 2px; text-transform: uppercase; font-weight: 700;
   cursor: pointer;
   transition: opacity .15s, transform .1s;
 }
 .btn:active { opacity:.8; transform:scale(.97); }
 .btn-primary { background: var(--accent); color: #000; }
-.btn-ghost   { background: var(--border); color: var(--text); }
+.btn-ghost   { background: var(--border);  color: var(--text); }
 
-/* ── STATUS BAR ── */
+/* ── STATUS ── */
 .status-bar {
   background: var(--surface);
   border-top: 1px solid var(--border);
   padding: 7px 16px;
-  font-size: 10px;
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
+  font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase;
   color: var(--muted);
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  display: flex; align-items: center; gap: 6px;
   flex-shrink: 0;
 }
-.dot {
-  width: 7px; height: 7px;
-  border-radius: 50%;
-  background: var(--muted);
-  flex-shrink: 0;
-}
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
 .dot.ok  { background: var(--green); }
 .dot.err { background: var(--red); }
 
-/* ── RESULT SCREEN ── */
+/* ── RESULT ── */
 .result-body {
-  flex: 1;
-  overflow-y: auto;
+  flex: 1; overflow-y: auto;
   padding: 20px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+  display: flex; flex-direction: column; gap: 14px;
 }
-
 .student-card {
   background: var(--surface);
   border: 1.5px solid var(--border);
   border-radius: 10px;
   padding: 22px 18px;
 }
-.student-name {
-  font-size: 28px;
-  font-weight: 700;
-  letter-spacing: .5px;
-  margin-bottom: 5px;
-}
-.student-meta {
-  font-size: 12px;
-  color: var(--muted);
-  letter-spacing: 2px;
-}
-
-.priv-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
+.student-name { font-size: 28px; font-weight: 700; letter-spacing: .5px; margin-bottom: 5px; }
+.student-meta { font-size: 12px; color: var(--muted); letter-spacing: 2px; }
+.priv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .priv-card {
   background: var(--surface);
   border: 1.5px solid var(--border);
   border-radius: 10px;
   padding: 18px 12px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 7px;
+  display: flex; flex-direction: column; align-items: center; gap: 7px;
 }
 .priv-card.yes { border-color: var(--green); background: rgba(31,217,124,.07); }
 .priv-card.no  { border-color: var(--red);   background: rgba(240,74,90,.06); }
-
 .priv-icon  { font-size: 30px; line-height: 1; }
-.priv-label {
-  font-size: 10px;
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
-  color: var(--muted);
-  text-align: center;
-}
-.priv-val {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-}
+.priv-label { font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); text-align: center; }
+.priv-val   { font-size: 13px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; }
 .priv-val.yes { color: var(--green); }
 .priv-val.no  { color: var(--red); }
 
-/* ── NOT FOUND ── */
 .not-found {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  text-align: center;
-  padding: 40px 24px;
+  flex: 1; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 14px; text-align: center; padding: 40px 24px;
 }
 .nf-icon  { font-size: 54px; }
 .nf-title { font-size: 20px; color: var(--red); letter-spacing: 3px; text-transform: uppercase; }
-.nf-sub   { font-size: 13px; color: var(--muted); letter-spacing: 1px; }
+.nf-sub   { font-size: 13px; color: var(--muted); }
 
-/* ── SETTINGS SCREEN ── */
+/* ── SETTINGS ── */
 .settings-body {
-  flex: 1;
-  overflow-y: auto;
+  flex: 1; overflow-y: auto;
   padding: 24px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 26px;
+  display: flex; flex-direction: column; gap: 26px;
 }
-.s-label {
-  font-size: 10px;
-  letter-spacing: 2.5px;
-  text-transform: uppercase;
-  color: var(--accent);
-  margin-bottom: 8px;
-}
-.s-help {
-  font-size: 12px;
-  color: var(--muted);
-  line-height: 1.75;
-  margin-top: 8px;
-}
-.s-help code {
-  background: var(--border);
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-size: 11px;
-  color: var(--text);
-}
-textarea.field {
-  min-height: 72px;
-  font-size: 12px;
-  letter-spacing: 0;
-  resize: none;
-}
-.s-feedback {
-  font-size: 12px;
-  padding: 10px 0;
-  min-height: 20px;
-}
-
-/* ── SETUP NOTICE ── */
-.setup-notice {
-  margin: 20px 16px;
-  background: rgba(61,139,255,.1);
-  border: 1px solid rgba(61,139,255,.3);
-  border-radius: 8px;
-  padding: 16px;
-  font-size: 12px;
-  line-height: 1.7;
-  color: var(--text);
-}
+.s-label { font-size: 10px; letter-spacing: 2.5px; text-transform: uppercase; color: var(--accent); margin-bottom: 8px; }
+.s-help  { font-size: 12px; color: var(--muted); line-height: 1.75; margin-top: 8px; }
+.s-help code { background: var(--border); padding: 2px 6px; border-radius: 4px; font-size: 11px; color: var(--text); }
+textarea.field { min-height: 72px; font-size: 12px; letter-spacing: 0; resize: none; }
+.s-feedback { font-size: 12px; padding: 10px 0; min-height: 20px; }
 </style>
 </head>
 <body>
 
-<!-- ════════════════════════════
-     SCANNER SCREEN
-════════════════════════════ -->
+<!-- SCANNER -->
 <div id="scan-screen" class="screen active">
   <div class="hdr">
     <span class="hdr-title">Hall Pass</span>
-    <button class="icon-btn" onclick="goSettings()" title="Settings">⚙</button>
+    <button class="icon-btn" onclick="goSettings()">⚙</button>
   </div>
 
   <div class="cam-wrap" id="cam-wrap">
-    <video id="vid" autoplay muted playsinline></video>
-    <div class="frame">
-      <div class="scan-line"></div>
-      <div class="frame-corner tl"></div>
-      <div class="frame-corner tr"></div>
-      <div class="frame-corner bl"></div>
-      <div class="frame-corner br"></div>
+    <div class="cam-placeholder" id="cam-placeholder">Tap CAMERA to start</div>
+    <div class="frame-overlay" id="frame-overlay" style="display:none">
+      <div class="frame">
+        <div class="scan-line"></div>
+        <div class="fc tl"></div><div class="fc tr"></div>
+        <div class="fc bl"></div><div class="fc br"></div>
+      </div>
     </div>
-    <div class="hint-overlay">Point camera at student ID barcode</div>
+    <div class="hint-overlay" id="hint-overlay" style="display:none">Point at student ID barcode</div>
     <div class="scan-badge" id="scan-badge">SCANNING</div>
   </div>
 
-  <!-- Manual / wedge scanner input (hidden by default) -->
   <div class="manual-wrap" id="manual-wrap">
-    <input class="field" id="manual-in" type="text" placeholder="Scan or type ID…"
+    <input class="field" id="manual-in" type="text"
+           placeholder="Scan or type ID…"
            autocomplete="off" inputmode="numeric">
     <button class="btn btn-primary" onclick="submitManual()">LOOK UP →</button>
   </div>
@@ -376,9 +279,7 @@ textarea.field {
   </div>
 </div>
 
-<!-- ════════════════════════════
-     RESULT SCREEN
-════════════════════════════ -->
+<!-- RESULT -->
 <div id="result-screen" class="screen">
   <div class="hdr">
     <span class="hdr-title">Student Status</span>
@@ -390,15 +291,12 @@ textarea.field {
   </div>
 </div>
 
-<!-- ════════════════════════════
-     SETTINGS SCREEN
-════════════════════════════ -->
+<!-- SETTINGS -->
 <div id="settings-screen" class="screen">
   <div class="hdr">
     <span class="hdr-title">Settings</span>
     <button class="icon-btn" onclick="goScan()">✕</button>
   </div>
-
   <div class="settings-body">
 
     <div>
@@ -406,48 +304,37 @@ textarea.field {
       <textarea class="field" id="url-in"
         placeholder="https://docs.google.com/spreadsheets/d/.../pub?output=csv"></textarea>
       <div class="s-help">
-        In your Google Sheet go to
-        <strong>File → Share → Publish to web</strong>.
-        Choose the correct sheet tab, set the format to
-        <code>Comma-separated values (.csv)</code>, click
-        <strong>Publish</strong>, then paste the URL above.
+        In your Google Sheet: <strong>File → Share → Publish to web</strong>,
+        pick your sheet tab, set format to <code>Comma-separated values (.csv)</code>,
+        click Publish, paste the URL above.
       </div>
     </div>
 
     <div>
-      <div class="s-label">Expected Sheet Column Order</div>
+      <div class="s-label">Sheet Column Order</div>
       <div class="s-help">
-        Row 1 must be a header row. Columns should be:<br><br>
-        <code>Student ID</code> &nbsp;|&nbsp; <code>Name</code> &nbsp;|&nbsp;
-        <code>ASB Sticker</code> &nbsp;|&nbsp; <code>Period 1 Off</code> &nbsp;|&nbsp;
-        <code>Period 2 Off</code> &nbsp;|&nbsp; …<br><br>
-        Cell values: <code>Yes</code> or <code>No</code>
-        (or leave blank for No).<br>
-        You can add as many privilege columns as you like —
-        they all appear automatically.
+        Row 1 = headers. Order must be:<br><br>
+        <code>Student ID</code> | <code>Name</code> | <code>ASB Sticker</code> |
+        <code>Period 1 Off</code> | <code>Period 2 Off</code> | …<br><br>
+        Cell values: <code>Yes</code> or <code>No</code>.
+        Add as many period columns as needed — all appear automatically.
       </div>
     </div>
 
     <div>
-      <button class="btn btn-primary" onclick="saveUrl()" style="width:100%">
-        SAVE & LOAD SHEET
-      </button>
+      <button class="btn btn-primary" onclick="saveUrl()" style="width:100%">SAVE & LOAD SHEET</button>
       <div style="height:10px"></div>
-      <button class="btn btn-ghost" onclick="testUrl()" style="width:100%">
-        TEST CONNECTION
-      </button>
+      <button class="btn btn-ghost" onclick="testUrl()" style="width:100%">TEST CONNECTION</button>
       <div class="s-feedback" id="s-fb"></div>
     </div>
 
     <div>
-      <div class="s-label">Scanner Note</div>
+      <div class="s-label">iOS Note</div>
       <div class="s-help">
-        Camera scanning uses the built-in <strong>Barcode Detection API</strong>
-        (Chrome on Android). On iOS or other browsers, use
-        <strong>Manual</strong> mode — it works great with a Bluetooth barcode
-        scanner or by typing the ID.<br><br>
-        This app must be served over <strong>HTTPS</strong> for camera access.
-        Free hosting: <code>github.com</code> → Pages.
+        When you first tap <strong>CAMERA</strong>, Safari will ask for camera
+        permission — tap <strong>Allow</strong>. The scanner works in Safari on
+        any iPhone. Add the page to the Home Screen for a full-screen app feel:
+        tap the Share button → <strong>Add to Home Screen</strong>.
       </div>
     </div>
 
@@ -455,133 +342,122 @@ textarea.field {
 </div>
 
 <script>
-// ════════════════════════════════════════════════
-// STATE
-// ════════════════════════════════════════════════
+// ── STATE ──────────────────────────────────────
 let sheetRows = [], sheetCols = [];
-let stream = null, detector = null;
-let scanLoop = null, scanning = false;
-let manOpen = false, camOpen = false;
+let camOpen = false, manOpen = false;
+let lastCode = '', lastCodeTime = 0; // debounce duplicate reads
 
-// ════════════════════════════════════════════════
-// PERSISTENCE
-// ════════════════════════════════════════════════
-const LS_KEY = 'hallpass_sheet_url';
+// ── SHEET ──────────────────────────────────────
+const LS_KEY = 'hallpass_url';
+const storedUrl = () => { try { return localStorage.getItem(LS_KEY)||''; } catch { return ''; } };
+const storeUrl  = u  => { try { localStorage.setItem(LS_KEY, u); } catch {} };
 
-function storedUrl() {
-  try { return localStorage.getItem(LS_KEY) || ''; }
-  catch { return ''; }
-}
-function storeUrl(u) {
-  try { localStorage.setItem(LS_KEY, u); } catch {}
-}
-
-// ════════════════════════════════════════════════
-// SHEET
-// ════════════════════════════════════════════════
 async function loadSheet(url) {
   if (!url) { setStatus('No sheet configured', null); return; }
   setStatus('Loading…', null);
   try {
-    const r = await fetch(url + (url.includes('?') ? '&' : '?') + '_t=' + Date.now());
+    const r = await fetch(url + (url.includes('?')?'&':'?') + '_t=' + Date.now());
     if (!r.ok) throw new Error('HTTP ' + r.status);
-    const csv = await r.text();
-    const p = Papa.parse(csv, { header: true, skipEmptyLines: true, trimHeaders: true });
+    const p = Papa.parse(await r.text(), { header:true, skipEmptyLines:true, trimHeaders:true });
     sheetCols = p.meta.fields || [];
     sheetRows = p.data;
     setStatus(sheetRows.length + ' students loaded', true);
-  } catch (e) {
+  } catch(e) {
     setStatus('Failed: ' + e.message, false);
   }
 }
 
 function findStudent(rawId) {
   const id = String(rawId).trim();
-  const col0 = sheetCols[0];
-  return sheetRows.find(r => String(r[col0] || '').trim() === id) || null;
+  return sheetRows.find(r => String(r[sheetCols[0]]||'').trim() === id) || null;
 }
 
-function isTruthy(v) {
-  return ['yes','y','true','1','x','✓','✔'].includes(String(v).trim().toLowerCase());
-}
+const isTruthy = v => ['yes','y','true','1','x','✓','✔'].includes(String(v).trim().toLowerCase());
 
-// ════════════════════════════════════════════════
-// CAMERA
-// ════════════════════════════════════════════════
-async function toggleCamera() {
-  camOpen ? stopCam() : await startCam();
-}
+// ── CAMERA (Quagga — works on iOS Safari) ──────
+function toggleCamera() { camOpen ? stopCam() : startCam(); }
 
-async function startCam() {
-  if (!('BarcodeDetector' in window)) {
-    setStatus('Barcode API not supported — use Manual mode', false);
-    return;
-  }
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 } }
-    });
-    const vid = document.getElementById('vid');
-    vid.srcObject = stream;
-    detector = new BarcodeDetector({
-      formats: ['code_128','code_39','ean_13','ean_8','qr_code',
-                'data_matrix','pdf417','upc_a','upc_e','aztec']
-    });
+function startCam() {
+  document.getElementById('cam-placeholder').style.display = 'none';
+
+  Quagga.init({
+    inputStream: {
+      type: 'LiveStream',
+      target: document.getElementById('cam-wrap'),
+      constraints: {
+        facingMode: 'environment',
+        width:  { ideal: 1280 },
+        height: { ideal: 720  }
+      }
+    },
+    locator: { patchSize: 'medium', halfSample: true },
+    numOfWorkers: 0,          // must be 0 for iOS (no SharedArrayBuffer)
+    frequency: 8,
+    decoder: {
+      readers: [
+        'code_128_reader',    // most student IDs
+        'ean_reader',
+        'ean_8_reader',
+        'code_39_reader',
+        'upc_reader',
+        'upc_e_reader',
+        'codabar_reader'
+      ]
+    },
+    locate: true
+  }, err => {
+    if (err) {
+      setStatus('Camera error — use Manual mode', false);
+      document.getElementById('cam-placeholder').style.display = 'flex';
+      return;
+    }
+    Quagga.start();
     camOpen = true;
     document.getElementById('cam-btn').textContent = '⏹ STOP';
-    startScan(vid);
-  } catch(e) {
-    setStatus('Camera: ' + e.message, false);
-  }
+    document.getElementById('scan-badge').style.display = 'block';
+    document.getElementById('frame-overlay').style.display = 'flex';
+    document.getElementById('hint-overlay').style.display = 'block';
+  });
+
+  Quagga.onDetected(result => {
+    const code = result.codeResult.code;
+    if (!code) return;
+
+    // Debounce: ignore same code within 3 seconds
+    const now = Date.now();
+    if (code === lastCode && now - lastCodeTime < 3000) return;
+    lastCode = code; lastCodeTime = now;
+
+    // Require confidence
+    const err = result.codeResult.decodedCodes
+      .filter(c => c.error !== undefined)
+      .reduce((sum, c) => sum + c.error, 0);
+    const avg = err / (result.codeResult.decodedCodes.filter(c=>c.error!==undefined).length || 1);
+    if (avg > 0.25) return; // low confidence, keep scanning
+
+    stopCam();
+    showResult(code);
+  });
 }
 
 function stopCam() {
-  stopScan();
-  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
-  const vid = document.getElementById('vid');
-  vid.srcObject = null;
+  try { Quagga.stop(); } catch {}
   camOpen = false;
   document.getElementById('cam-btn').textContent = '▶ CAMERA';
-}
-
-function startScan(vid) {
-  scanning = true;
-  document.getElementById('scan-badge').style.display = 'block';
-  const tick = async () => {
-    if (!scanning) return;
-    if (vid.readyState >= 2) {
-      try {
-        const hits = await detector.detect(vid);
-        if (hits.length) {
-          const val = hits[0].rawValue;
-          stopScan(); // pause scanning while showing result
-          showResult(val);
-          return;
-        }
-      } catch {}
-    }
-    scanLoop = setTimeout(tick, 350);
-  };
-  tick();
-}
-
-function stopScan() {
-  scanning = false;
   document.getElementById('scan-badge').style.display = 'none';
-  clearTimeout(scanLoop);
+  document.getElementById('frame-overlay').style.display = 'none';
+  document.getElementById('hint-overlay').style.display = 'none';
+  document.getElementById('cam-placeholder').style.display = 'flex';
+  document.getElementById('cam-placeholder').textContent = 'Tap CAMERA to start';
 }
 
-// ════════════════════════════════════════════════
-// MANUAL
-// ════════════════════════════════════════════════
+// ── MANUAL ─────────────────────────────────────
 function toggleManual() {
   manOpen = !manOpen;
-  const mw = document.getElementById('manual-wrap');
-  const cw = document.getElementById('cam-wrap');
-  mw.style.display = manOpen ? 'block' : 'none';
-  cw.style.display  = manOpen ? 'none'  : 'block';
+  document.getElementById('manual-wrap').style.display = manOpen ? 'block' : 'none';
+  document.getElementById('cam-wrap').style.display    = manOpen ? 'none'  : 'block';
   document.getElementById('man-btn').textContent = manOpen ? '✕ CLOSE' : '⌨ MANUAL';
-  if (manOpen) { stopCam(); setTimeout(() => document.getElementById('manual-in').focus(), 80); }
+  if (manOpen) { stopCam(); setTimeout(()=>document.getElementById('manual-in').focus(), 80); }
 }
 
 function submitManual() {
@@ -591,9 +467,7 @@ function submitManual() {
   showResult(v);
 }
 
-// ════════════════════════════════════════════════
-// RESULT
-// ════════════════════════════════════════════════
+// ── RESULT ─────────────────────────────────────
 function showResult(rawId) {
   const student = findStudent(rawId);
   const rb = document.getElementById('result-body');
@@ -603,46 +477,42 @@ function showResult(rawId) {
       <div class="not-found">
         <div class="nf-icon">🚫</div>
         <div class="nf-title">Not Found</div>
-        <div class="nf-sub">ID scanned: ${esc(rawId)}</div>
-        <div class="nf-sub">Student is not in the system</div>
+        <div class="nf-sub">ID: ${esc(rawId)}</div>
+        <div class="nf-sub">Student not in system</div>
       </div>`;
   } else {
-    const idCol   = sheetCols[0];
-    const nameCol = sheetCols[1];
     const privCols = sheetCols.slice(2);
-
     const cards = privCols.map(col => {
       const granted = isTruthy(student[col]);
-      return `
-        <div class="priv-card ${granted ? 'yes' : 'no'}">
-          <div class="priv-icon">${granted ? '✅' : '❌'}</div>
-          <div class="priv-label">${esc(col)}</div>
-          <div class="priv-val ${granted ? 'yes' : 'no'}">${granted ? 'YES' : 'NO'}</div>
-        </div>`;
+      return `<div class="priv-card ${granted?'yes':'no'}">
+        <div class="priv-icon">${granted?'✅':'❌'}</div>
+        <div class="priv-label">${esc(col)}</div>
+        <div class="priv-val ${granted?'yes':'no'}">${granted?'YES':'NO'}</div>
+      </div>`;
     }).join('');
 
     rb.innerHTML = `
       <div class="student-card">
-        <div class="student-name">${esc(student[nameCol] || '—')}</div>
-        <div class="student-meta">ID: ${esc(student[idCol] || rawId)}</div>
+        <div class="student-name">${esc(student[sheetCols[1]]||'—')}</div>
+        <div class="student-meta">ID: ${esc(student[sheetCols[0]]||rawId)}</div>
       </div>
       <div class="priv-grid">${cards}</div>`;
   }
-
   show('result-screen');
 }
 
 function goScan() {
   show('scan-screen');
-  // Resume scanning if camera was active
-  if (camOpen && stream && detector) {
-    startScan(document.getElementById('vid'));
+  // close manual if open
+  if (manOpen) {
+    manOpen = false;
+    document.getElementById('manual-wrap').style.display = 'none';
+    document.getElementById('cam-wrap').style.display = 'block';
+    document.getElementById('man-btn').textContent = '⌨ MANUAL';
   }
 }
 
-// ════════════════════════════════════════════════
-// SETTINGS
-// ════════════════════════════════════════════════
+// ── SETTINGS ───────────────────────────────────
 function goSettings() {
   stopCam();
   document.getElementById('url-in').value = storedUrl();
@@ -658,56 +528,41 @@ function saveUrl() {
 async function testUrl() {
   const url = document.getElementById('url-in').value.trim();
   const fb  = document.getElementById('s-fb');
-  if (!url) { fb.style.color = 'var(--red)'; fb.textContent = 'Paste a URL first.'; return; }
-  fb.style.color = 'var(--muted)';
-  fb.textContent = 'Testing…';
+  if (!url) { fb.style.color='var(--red)'; fb.textContent='Paste a URL first.'; return; }
+  fb.style.color='var(--muted)'; fb.textContent='Testing…';
   try {
     const r = await fetch(url + '?_t=' + Date.now());
     if (!r.ok) throw new Error('HTTP ' + r.status);
-    const csv = await r.text();
-    const p = Papa.parse(csv, { header: true, skipEmptyLines: true });
-    fb.style.color   = 'var(--green)';
-    fb.textContent   = '✓ ' + p.data.length + ' rows found. Columns: ' + p.meta.fields.join(', ');
+    const p = Papa.parse(await r.text(), { header:true, skipEmptyLines:true });
+    fb.style.color='var(--green)';
+    fb.textContent='✓ ' + p.data.length + ' rows. Columns: ' + p.meta.fields.join(', ');
   } catch(e) {
-    fb.style.color  = 'var(--red)';
-    fb.textContent  = '✗ ' + e.message;
+    fb.style.color='var(--red)';
+    fb.textContent='✗ ' + e.message;
   }
 }
 
-// ════════════════════════════════════════════════
-// UTILS
-// ════════════════════════════════════════════════
-function show(id) {
-  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+// ── UTILS ──────────────────────────────────────
+const show = id => {
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
   document.getElementById(id).classList.add('active');
-}
-
-function setStatus(msg, ok) {
+};
+const setStatus = (msg, ok) => {
   document.getElementById('st-txt').textContent = msg;
   const d = document.getElementById('st-dot');
-  d.className = 'dot' + (ok === true ? ' ok' : ok === false ? ' err' : '');
-}
+  d.className = 'dot' + (ok===true?' ok': ok===false?' err':'');
+};
+const esc = s => String(s)
+  .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+  .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
-function esc(s) {
-  return String(s)
-    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
-    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-
-// ════════════════════════════════════════════════
-// INIT
-// ════════════════════════════════════════════════
-document.getElementById('manual-in').addEventListener('keydown', e => {
-  if (e.key === 'Enter') submitManual();
+document.getElementById('manual-in').addEventListener('keydown', e=>{
+  if (e.key==='Enter') submitManual();
 });
 
 window.addEventListener('load', () => {
   const url = storedUrl();
-  if (url) {
-    loadSheet(url);
-  } else {
-    goSettings();
-  }
+  if (url) loadSheet(url); else goSettings();
 });
 </script>
 </body>
